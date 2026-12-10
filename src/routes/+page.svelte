@@ -9,9 +9,14 @@
   import NavBar from '$lib/NavBar.svelte';
 
   onMount(() => {
+    window.visualViewport?.addEventListener('resize', onResize);
     const stopUpdater = updater.start();
     const stopApp = app.start();
-    return () => { stopUpdater(); stopApp?.(); };
+    return () => {
+      stopUpdater();
+      stopApp?.();
+      window.visualViewport?.removeEventListener('resize', onResize);
+    };
   });
 
   // The three screens sit side by side in a horizontal scroller that snaps to one page,
@@ -22,14 +27,40 @@
 
   const pageAt = () => Math.round(pager.scrollLeft / pager.clientWidth);
 
+  /** Snap straight back to the current tab's page, no animation. */
+  function align() {
+    const want = TABS.indexOf(app.tab) * pager.clientWidth;
+    if (Math.abs(pager.scrollLeft - want) > 1) pager.scrollLeft = want;
+  }
+
+  // While a text field has focus the pages stay put. Opening the keyboard resizes the WebView and
+  // the browser scrolls the field into view, which would otherwise slide the pager sideways too.
+  let typing = $state(false);
+  const isField = (el) => el instanceof HTMLElement && el.matches('input, textarea, [contenteditable]');
+  function onFocusIn(e) {
+    if (isField(e.target)) typing = true;
+  }
+  function onFocusOut(e) {
+    if (isField(e.target) && !isField(e.relatedTarget)) {
+      typing = false;
+      requestAnimationFrame(align);
+    }
+  }
+  // The keyboard also hides the floating nav bar's reason to be on screen: tuck it away.
+  $effect(() => {
+    document.body.classList.toggle('typing', typing);
+  });
+
   // Swiped: once the scroll settles on a page, that page is the tab.
   function settle() {
+    if (typing) return align();
     const t = TABS[pageAt()];
     if (t && t !== app.tab) app.tab = t;
   }
   // WebViews without the scrollend event fall back to a short debounce.
   let timer;
   function onScroll() {
+    if (typing) return align();
     if ('onscrollend' in window) return;
     clearTimeout(timer);
     timer = setTimeout(settle, 120);
@@ -43,15 +74,32 @@
     }
   });
 
-  // Keep the current page in place when the width changes (rotation, window resize).
+  // Keep the current page in place when the size changes (rotation, the keyboard opening).
+  // Closing the keyboard with Back leaves the field focused on Android, which would keep the
+  // nav bar hidden and the pages locked: when the height grows back to full, let go of the field.
+  // The keyboard may shrink only the visual viewport, not the window: measure that.
+  const viewH = () => window.visualViewport?.height ?? window.innerHeight;
+  let fullHeight = viewH();
+  let keyboardSeen = false; // only a keyboard that actually opened can "close"
   function onResize() {
-    pager.scrollTo({ left: TABS.indexOf(app.tab) * pager.clientWidth });
+    align();
+    requestAnimationFrame(align);
+    const h = viewH();
+    if (!typing) {
+      fullHeight = h;
+      keyboardSeen = false;
+    } else if (h < fullHeight - 120) {
+      keyboardSeen = true;
+    } else if (keyboardSeen) {
+      keyboardSeen = false;
+      /** @type {HTMLElement} */ (document.activeElement)?.blur();
+    }
   }
 </script>
 
 <svelte:window onresize={onResize} />
 
-<div class="pager" bind:this={pager} onscroll={onScroll} onscrollend={settle}>
+<div class="pager" class:typing bind:this={pager} onfocusin={onFocusIn} onfocusout={onFocusOut} onscroll={onScroll} onscrollend={settle}>
   <section class="page"><main class="screen"><Today /></main></section>
   <section class="page"><main class="screen"><Week /></main></section>
   <section class="page"><main class="screen"><Spot /></main></section>
@@ -68,6 +116,7 @@
     scrollbar-width: none;
   }
   .pager::-webkit-scrollbar { display: none; }
+  .pager.typing { overflow-x: hidden; } /* no swiping to another page mid-typing */
   /* Each page scrolls vertically on its own and keeps its place when you come back to it. */
   .page {
     flex: 0 0 100%; height: 100%;

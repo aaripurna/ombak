@@ -18,6 +18,7 @@
 </nav>
 
 <style>
+  :global(body.typing) nav { display: none; }
   nav {
     position: fixed; left: 16px; right: 16px; bottom: calc(var(--safe-bottom) + 14px);
     max-width: 420px; margin: 0 auto; z-index: 10;
