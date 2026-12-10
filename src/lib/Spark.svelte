@@ -30,7 +30,8 @@
 </div>
 
 <style>
-  .spark { position: relative; height: 52px; margin-top: 6px; }
+  .spark { margin-top: 10px; }
   svg { display: block; overflow: visible; }
-  .note { position: absolute; right: 0; bottom: -4px; font-size: 12px; color: var(--muted); }
+  /* Its own line under the curve: the curve's low point sits right where an overlay would go. */
+  .note { display: block; margin-top: 8px; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 </style>

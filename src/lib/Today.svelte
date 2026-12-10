@@ -191,10 +191,12 @@
   .axis { position: relative; height: 18px; margin-top: 8px; font-size: 12px; color: var(--muted); }
   .axis span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
 
-  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
-  .small-card { padding: 18px 18px 16px; margin: 0; }
-  .mid { font-size: 44px; font-weight: 700; letter-spacing: -0.04em; margin: 8px 0 0; line-height: 1; }
-  .mid .unit { font-size: 18px; margin-left: 5px; letter-spacing: 0; font-weight: 500; color: var(--muted); }
+  /* minmax(0, …): a wide time like "10:00 PM" must not stretch its column past the screen. */
+  .pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin-bottom: 14px; }
+  .small-card { padding: 18px 18px 16px; margin: 0; container-type: inline-size; }
+  /* Scales with the card so "10:00 PM" fits on one line on narrow phones. */
+  .mid { font-size: min(44px, 25cqi); font-weight: 700; letter-spacing: -0.04em; margin: 8px 0 0; line-height: 1; white-space: nowrap; }
+  .mid .unit { font-size: min(18px, 10.5cqi); margin-left: 4px; letter-spacing: 0; font-weight: 500; color: var(--muted); }
 
   .error { color: var(--warn); }
   .update { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 16px 16px 22px; }
