@@ -147,8 +147,8 @@
     <span class="muted">{updater.current || '–'}</span>
   </div>
   {#if updater.newer}
-    <button class="row" onclick={() => updater.download()}>
-      <span>Download {updater.latest.version}</span><span class="accent">Update</span><Icon name="chevron" size={18} />
+    <button class="row" disabled={updater.busy} onclick={() => updater.download()}>
+      <span>Ombak {updater.latest.version}</span><span class="accent">{updater.install ? updater.action : 'Update'}</span><Icon name="chevron" size={18} />
     </button>
   {:else if updater.repo}
     <button class="row" onclick={() => updater.check(true)} disabled={updater.status === 'checking'}>

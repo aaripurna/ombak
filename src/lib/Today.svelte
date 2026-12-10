@@ -60,10 +60,12 @@
     <div>
       <p class="label">Update available</p>
       <p class="uv">Ombak {updater.latest.version}</p>
+      {#if updater.install?.state === 'error'}<p class="small warn">{updater.install.message}</p>{/if}
+      {#if updater.install?.state === 'permission'}<p class="small muted">Allow Ombak to install apps, then come back</p>{/if}
     </div>
     <div class="ub">
-      <button class="later" onclick={() => updater.dismiss()}>Later</button>
-      <button class="get" onclick={() => updater.download()}>Download</button>
+      {#if !updater.install}<button class="later" onclick={() => updater.dismiss()}>Later</button>{/if}
+      <button class="get" disabled={updater.busy} onclick={() => updater.download()}>{updater.action}</button>
     </div>
   </section>
 {/if}
@@ -200,6 +202,6 @@
   .ub { display: flex; gap: 6px; }
   .ub button { height: 40px; padding: 0 16px; border-radius: 999px; font-weight: 600; font-size: 15px; }
   .later { color: var(--muted); }
-  .get { background: var(--accent); color: #000; }
+  .get { background: var(--accent); color: #000; min-width: 96px; font-variant-numeric: tabular-nums; }
   .error p { margin: 0 0 12px; }
 </style>

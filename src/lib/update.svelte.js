@@ -1,5 +1,6 @@
 // Checks GitHub Releases for a newer APK. Android can't replace an app silently outside the
-// Play Store, so this only offers the download; the user confirms the install.
+// Play Store: the app downloads the APK itself (ApkUpdater.kt, exposed as window.OmbakAndroid)
+// and opens the system installer, where the user confirms.
 import { getVersion } from '@tauri-apps/api/app';
 import { openUrl } from '@tauri-apps/plugin-opener';
 
@@ -23,6 +24,8 @@ class Updater {
   dismissed = $state(localStorage.getItem(`${KEY}.dismissed`) ?? '');
 
   status = $state('idle'); // idle | checking | latest | error (shown by the manual check in About)
+  /** The install in progress: null, or { state: downloading | permission | installing | error, progress?, message? } */
+  install = $state(null);
 
   newer = $derived(!!this.latest && !!this.current && isNewer(this.latest.version, this.current));
   /** The banner: a newer version the user hasn't waved off with "Later". */
@@ -31,10 +34,15 @@ class Updater {
   /** Check at launch and whenever the app comes back to the foreground: Android keeps the app
    *  alive in the background, so "opening" it is usually a resume, not a fresh start. */
   start() {
+    const onNative = (e) => (this.install = e.detail);
+    window.addEventListener('ombak-update', onNative);
     this.check();
     const onShow = () => document.visibilityState === 'visible' && this.check();
     document.addEventListener('visibilitychange', onShow);
-    return () => document.removeEventListener('visibilitychange', onShow);
+    return () => {
+      document.removeEventListener('visibilitychange', onShow);
+      window.removeEventListener('ombak-update', onNative);
+    };
   }
 
   async check(force = false) {
@@ -69,7 +77,27 @@ class Updater {
   }
 
   download() {
-    if (this.latest) openUrl(this.latest.url);
+    if (!this.latest) return;
+    const native = /** @type {any} */ (window).OmbakAndroid;
+    if (native) {
+      this.install = { state: 'downloading', progress: 0 };
+      native.install(this.latest.url);
+    } else {
+      openUrl(this.latest.url); // older shells without the bridge: let the browser download it
+    }
+  }
+
+  /** Button text for the install in progress. */
+  get action() {
+    const i = this.install;
+    if (!i) return 'Update';
+    if (i.state === 'installing') return 'Install';
+    if (i.state === 'downloading') return i.progress != null ? `${Math.round(i.progress * 100)}%` : 'Downloading…';
+    if (i.state === 'permission') return 'Allow installs…';
+    return 'Retry';
+  }
+  get busy() {
+    return this.install?.state === 'downloading';
   }
 
   dismiss() {
