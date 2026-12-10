@@ -9,8 +9,9 @@
   import NavBar from '$lib/NavBar.svelte';
 
   onMount(() => {
-    updater.check();
-    return app.start();
+    const stopUpdater = updater.start();
+    const stopApp = app.start();
+    return () => { stopUpdater(); stopApp?.(); };
   });
 
   // The three screens sit side by side in a horizontal scroller that snaps to one page,

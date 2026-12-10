@@ -146,9 +146,14 @@
     <span>Version</span>
     <span class="muted">{updater.current || '–'}</span>
   </div>
-  {#if updater.available}
+  {#if updater.newer}
     <button class="row" onclick={() => updater.download()}>
       <span>Download {updater.latest.version}</span><span class="accent">Update</span><Icon name="chevron" size={18} />
+    </button>
+  {:else if updater.repo}
+    <button class="row" onclick={() => updater.check(true)} disabled={updater.status === 'checking'}>
+      <span>Check for updates</span>
+      <span class="muted">{({ checking: 'Checking…', latest: 'Up to date', error: "Couldn't reach GitHub" })[updater.status] ?? ''}</span>
     </button>
   {/if}
 </section>
