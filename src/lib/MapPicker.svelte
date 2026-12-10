@@ -75,6 +75,8 @@
 
 <style>
   .map { height: 280px; border-radius: 18px; overflow: hidden; background: #111; z-index: 0; }
+  /* The map pans itself: keep the page pager from sliding when a drag starts on it. */
+  .map { touch-action: none; }
   /* Dark look for the standard OSM tiles. */
   .map :global(.leaflet-tile-pane) { filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.9); }
   .map :global(.leaflet-container) { background: #111; font: inherit; }

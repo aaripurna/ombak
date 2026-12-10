@@ -43,7 +43,10 @@
 
   function scrollIntoView(node, selected) {
     $effect(() => {
-      if (selected()) node.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+      // Scroll only the strip: scrollIntoView would also slide the page pager over to Week.
+      if (!selected()) return;
+      const strip = node.parentElement;
+      strip.scrollTo({ left: node.offsetLeft - (strip.clientWidth - node.offsetWidth) / 2, behavior: 'smooth' });
     });
   }
 </script>
@@ -122,8 +125,10 @@
   .seg button.on { background: #48484a; font-weight: 600; }
 
   .pills {
+    position: relative; /* offsetLeft of the pills is measured from here */
     display: flex; gap: 8px; overflow-x: auto; margin: 0 -20px 16px; padding: 0 20px;
     scrollbar-width: none; scroll-snap-type: x proximity;
+    overscroll-behavior-x: contain; /* reaching the end of the strip doesn't flip the page */
   }
   .pills::-webkit-scrollbar { display: none; }
   .pill {
