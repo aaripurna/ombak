@@ -24,6 +24,9 @@ OMBAK_BASE=/tools/ombak bun run build    # static files in build/
 
 Leave it unset for Android.
 
+It opens without internet after the first visit (`src/service-worker.js`), and can be added to a phone's
+home screen. Serve it over HTTPS, at the path with a slash at the end.
+
 Every release also includes `ombak-web.tar.gz`, the same build with the placeholder path
 `/__OMBAK_BASE__`. To host it, unpack it and replace the placeholder in all text files with your path.
 

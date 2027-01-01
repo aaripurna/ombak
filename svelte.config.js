@@ -15,6 +15,8 @@ const config = {
       fallback: "index.html",
     }),
     paths: { base },
+    // The offline copy is for the web version. The Android app already has its files on the phone.
+    serviceWorker: { register: base !== "" },
   },
 };
 
