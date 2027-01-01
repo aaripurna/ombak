@@ -12,9 +12,24 @@ function load(key, fallback) {
   }
 }
 
+const keyOf = (place) => `${place.lat},${place.lon}`;
+
+/** Saved tides by spot. Older versions saved one spot, without a key. */
+function loadSaved() {
+  const saved = load('ombak.cache', {});
+  return saved.series ? { [keyOf(saved)]: saved } : saved;
+}
+
+/** Tides are predictable a week out: one fetch per day (in the spot's timezone) is plenty. */
+function fetchedToday(raw) {
+  if (!raw) return false;
+  const off = raw.utcOffset * 1000;
+  return dateKey(raw.fetchedAt + off) === dateKey(Date.now() + off);
+}
+
 class AppState {
   settings = $state({ ...DEFAULTS, ...load('ombak.settings', {}) });
-  raw = $state(load('ombak.cache', null));
+  saved = $state.raw(loadSaved());
   loading = $state(false);
   error = $state('');
   clock = $state(Date.now());
@@ -24,9 +39,9 @@ class AppState {
   weekMode = $state('lows');
 
   spot = $derived(this.settings.spots.find((s) => s.id === this.settings.spotId) ?? this.settings.spots[0]);
-  rawMatches = $derived(!!this.raw && this.raw.lat === this.spot?.lat && this.raw.lon === this.spot?.lon);
+  raw = $derived((this.spot && this.saved[keyOf(this.spot)]) ?? null);
   data = $derived.by(() => {
-    const data = this.rawMatches ? analyze(this.raw, this.settings, this.clock) : null;
+    const data = this.raw ? analyze(this.raw, this.settings, this.clock) : null;
     return data?.days.length ? data : null; // saved tides run out after a week without internet
   });
 
@@ -39,40 +54,69 @@ class AppState {
     this.save();
   }
 
-  /** Tides are predictable a week out: one fetch per day (in the spot's timezone) is plenty. */
-  fetchedToday() {
-    const off = this.raw.utcOffset * 1000;
-    return dateKey(this.raw.fetchedAt + off) === dateKey(Date.now() + off);
+  /** Keep the tides of a spot, and drop those of spots that are gone. */
+  store(raw) {
+    const all = { ...this.saved, [keyOf(raw)]: raw };
+    const keys = new Set(this.settings.spots.map(keyOf));
+    this.saved = Object.fromEntries(Object.entries(all).filter(([key]) => keys.has(key)));
+    localStorage.setItem('ombak.cache', JSON.stringify(this.saved));
   }
 
   async refresh(force = false) {
     if (!this.spot || this.loading) return;
-    if (!force && this.rawMatches && this.fetchedToday()) return;
-    this.loading = true;
-    this.error = '';
-    try {
-      const raw = await fetchTides(this.spot);
-      // Ignore a late answer for a spot the user has since switched away from.
-      if (raw.lat === this.spot.lat && raw.lon === this.spot.lon) {
-        this.raw = raw;
-        localStorage.setItem('ombak.cache', JSON.stringify(raw));
+    if (force || !fetchedToday(this.raw)) {
+      const key = keyOf(this.spot);
+      const isCurrent = () => keyOf(this.spot) === key;
+      let failed = false;
+      this.loading = true;
+      this.error = '';
+      try {
+        this.store(await fetchTides(this.spot));
+      } catch (e) {
+        failed = true;
+        if (isCurrent()) this.error = this.explain(e);
+      } finally {
+        this.loading = false;
       }
-    } catch (e) {
-      if (e instanceof TypeError) {
-        // fetch() could not connect
-        this.error = this.data ? 'No connection. Showing the saved tides.' : 'No connection, and no saved tides for this spot.';
-      } else {
-        this.error = e?.name === 'TimeoutError' ? 'The tide server took too long to answer.' : (e?.message ?? String(e));
+      if (!isCurrent()) return this.refresh(); // switched to another spot meanwhile
+      if (failed) return;
+    }
+    await this.saveOthers();
+  }
+
+  explain(e) {
+    if (e instanceof TypeError) {
+      // fetch() could not connect
+      return this.data ? 'No connection. Showing the saved tides.' : 'No connection, and no saved tides for this spot.';
+    }
+    return e?.name === 'TimeoutError' ? 'The tide server took too long to answer.' : (e?.message ?? String(e));
+  }
+
+  savingOthers = false;
+
+  /** Fetch the other spots too, one by one, so they all open without internet. */
+  async saveOthers() {
+    if (this.savingOthers) return;
+    this.savingOthers = true;
+    try {
+      for (const spot of [...this.settings.spots]) {
+        if (fetchedToday(this.saved[keyOf(spot)])) continue;
+        try {
+          this.store(await fetchTides(spot));
+        } catch (e) {
+          if (e instanceof TypeError) return; // no connection: try again next time
+        }
       }
     } finally {
-      this.loading = false;
+      this.savingOthers = false;
     }
   }
 
   selectSpot(id) {
     this.update({ spotId: id });
     this.selectedDate = null;
-    this.refresh(true);
+    this.error = '';
+    this.refresh();
   }
 
   addSpot({ name, lat, lon }) {
