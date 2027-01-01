@@ -1,8 +1,8 @@
 name: Release Android
 
-# Push a tag like v0.2.0 to build a signed APK and publish it as a GitHub Release.
+# Push a tag like v0.2.0 to build a signed APK and the web version, and publish them as a GitHub Release.
 # The app checks the latest release and offers the update to installed copies.
-# "Run workflow" (manual) builds the same APK as a downloadable artifact, without releasing.
+# "Run workflow" (manual) builds the same files as a downloadable artifact, without releasing.
 on:
   push:
     tags: ['v*']
@@ -82,16 +82,29 @@ jobs:
           cp src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk "ombak-${VERSION}.apk"
           ls -la ombak-*.apk
 
+      # After the APK, which uses the same build/ folder. The placeholder stands for the path the
+      # files are served under: whoever hosts them replaces it.
+      - name: Build the web version
+        env:
+          OMBAK_BASE: /__OMBAK_BASE__
+        run: |
+          bun run build
+          tar -czf ombak-web.tar.gz -C build .
+
       - name: Publish the release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: ombak-*.apk
+          files: |
+            ombak-*.apk
+            ombak-web.tar.gz
           generate_release_notes: true
 
-      - name: Keep the APK (manual runs)
+      - name: Keep the files (manual runs)
         if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
         uses: actions/upload-artifact@v4
         with:
           name: ombak-apk
-          path: ombak-*.apk
+          path: |
+            ombak-*.apk
+            ombak-web.tar.gz

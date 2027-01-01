@@ -14,6 +14,22 @@ bun run check                    # type check
 Code lives in `src/lib/`: `tides.js` (fetching and tide maths), `state.svelte.js` (settings, cached data),
 `update.svelte.js` (update check), and the screens `Today`, `Week`, `Spot`.
 
+## Web version
+
+The app also runs as a plain web page. To serve it under a path, set `OMBAK_BASE` when building:
+
+```sh
+OMBAK_BASE=/tools/ombak bun run build    # static files in build/
+```
+
+Leave it unset for Android.
+
+It opens without internet after the first visit (`src/service-worker.js`), and can be added to a phone's
+home screen. Serve it over HTTPS, at the path with a slash at the end.
+
+Every release also includes `ombak-web.tar.gz`, the same build with the placeholder path
+`/__OMBAK_BASE__`. To host it, unpack it and replace the placeholder in all text files with your path.
+
 ## Release
 
 Push a version tag. GitHub Actions builds a signed APK and publishes it as a release:

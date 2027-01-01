@@ -3,3 +3,7 @@
 // See: https://svelte.dev/docs/kit/single-page-apps
 // See: https://v2.tauri.app/start/frontend/sveltekit/ for more info
 export const ssr = false;
+
+// Under a path, the address must end in a slash: the offline copy only covers what is inside it.
+import { base } from '$app/paths';
+export const trailingSlash = base ? 'always' : 'never';

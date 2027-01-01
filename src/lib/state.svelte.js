@@ -25,7 +25,10 @@ class AppState {
 
   spot = $derived(this.settings.spots.find((s) => s.id === this.settings.spotId) ?? this.settings.spots[0]);
   rawMatches = $derived(!!this.raw && this.raw.lat === this.spot?.lat && this.raw.lon === this.spot?.lon);
-  data = $derived(this.rawMatches ? analyze(this.raw, this.settings, this.clock) : null);
+  data = $derived.by(() => {
+    const data = this.rawMatches ? analyze(this.raw, this.settings, this.clock) : null;
+    return data?.days.length ? data : null; // saved tides run out after a week without internet
+  });
 
   save() {
     localStorage.setItem('ombak.settings', JSON.stringify(this.settings));
@@ -55,7 +58,12 @@ class AppState {
         localStorage.setItem('ombak.cache', JSON.stringify(raw));
       }
     } catch (e) {
-      this.error = e?.name === 'TimeoutError' ? 'The tide server took too long to answer.' : (e?.message ?? String(e));
+      if (e instanceof TypeError) {
+        // fetch() could not connect
+        this.error = this.data ? 'No connection. Showing the saved tides.' : 'No connection, and no saved tides for this spot.';
+      } else {
+        this.error = e?.name === 'TimeoutError' ? 'The tide server took too long to answer.' : (e?.message ?? String(e));
+      }
     } finally {
       this.loading = false;
     }

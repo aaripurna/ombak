@@ -1,9 +1,13 @@
 <script>
+  import { base } from '$app/paths';
   import { app } from './state.svelte.js';
   import { fmtH } from './format.js';
   import Icon from './Icon.svelte';
   import MapPicker from './MapPicker.svelte';
   import { updater } from './update.svelte.js';
+
+  // Set only in the web version served under a path: /tools/ombak goes back to /tools/.
+  const back = base && base.slice(0, base.lastIndexOf('/') + 1);
 
   let name = $state('');
   let lat = $state('');
@@ -66,6 +70,7 @@
     <h1>Spot</h1>
     <p class="sub">Where and how to read the tide</p>
   </div>
+  {#if back}<a class="pill-btn back" href={back} data-sveltekit-reload>Back</a>{/if}
 </header>
 
 <p class="label section">Saved spots</p>
@@ -140,6 +145,7 @@
   </label>
 </section>
 
+{#if !base}
 <p class="label section">About</p>
 <section class="card list">
   <div class="row">
@@ -157,11 +163,13 @@
     </button>
   {/if}
 </section>
+{/if}
 
 <p class="foot">Heights in metres relative to mean sea level. Data: Open-Meteo Marine and Forecast APIs.</p>
 
 <style>
   .section { margin: 8px 4px 10px; }
+  .back { text-decoration: none; flex: none; }
   .spot { padding-right: 8px; }
   .pick { display: flex; align-items: center; gap: 14px; flex: 1; text-align: left; color: #fff; }
   .check {
